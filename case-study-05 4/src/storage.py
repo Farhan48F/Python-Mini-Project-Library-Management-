@@ -53,7 +53,7 @@ class JSONStorage:
                 return _default_payload()
 
             data = json.loads(content)
-            return self._validate_payload(data)
+            return copy.deepcopy(self._validate_payload(data))
         except StorageError:
             raise
         except json.JSONDecodeError as exc:
