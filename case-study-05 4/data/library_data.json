@@ -1,0 +1,83 @@
+{
+    "members": [
+        {
+            "member_id": "MEM-001",
+            "name": "Aarav Patil",
+            "email": "aarav.patil@college.edu",
+            "max_loans": 3
+        },
+        {
+            "member_id": "MEM-002",
+            "name": "Sneha Deshmukh",
+            "email": "sneha.d@college.edu",
+            "max_loans": 3
+        },
+        {
+            "member_id": "AAA-1",
+            "name": "Swanand Daluu",
+            "email": "daluu@gmail.com",
+            "max_loans": 1
+        },
+        {
+            "member_id": "MDF-002",
+            "name": "Munish Verma",
+            "email": "munish@gmail.com",
+            "max_loans": 2
+        }
+    ],
+    "resources": [
+        {
+            "resource_id": "BK-001",
+            "title": "Fluent Python",
+            "author": "Luciano Ramalho",
+            "resource_type": "PhysicalBook",
+            "is_available": false
+        },
+        {
+            "resource_id": "DIG-001",
+            "title": "Designing Data-Intensive Applications (E-Book)",
+            "author": "Martin Kleppmann",
+            "resource_type": "DigitalResource",
+            "is_available": true
+        },
+        {
+            "resource_id": "JRN-001",
+            "title": "IEEE Software Vol. 43",
+            "author": "IEEE Computer Society",
+            "resource_type": "ReferenceJournal",
+            "is_available": false
+        }
+    ],
+    "loans": [
+        {
+            "loan_id": "LN-0001",
+            "member_id": "MEM-001",
+            "resource_id": "DIG-001",
+            "issue_date": "2026-11-01",
+            "due_date": "2026-11-08",
+            "return_date": "2026-11-07",
+            "fine_amount": 0.0,
+            "fine_paid": true
+        },
+        {
+            "loan_id": "LN-0002",
+            "member_id": "MEM-001",
+            "resource_id": "BK-001",
+            "issue_date": "2026-11-05",
+            "due_date": "2026-11-19",
+            "return_date": null,
+            "fine_amount": 0.0,
+            "fine_paid": false
+        },
+        {
+            "loan_id": "LN-0003",
+            "member_id": "MEM-002",
+            "resource_id": "JRN-001",
+            "issue_date": "2026-11-22",
+            "due_date": "2026-11-25",
+            "return_date": null,
+            "fine_amount": 0.0,
+            "fine_paid": false
+        }
+    ]
+}
