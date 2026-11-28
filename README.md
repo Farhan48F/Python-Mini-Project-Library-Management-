@@ -40,3 +40,38 @@ Member (1) ──────< Loan >────── (1) Resource [ABC]
 
 ## Known Limitations
 - Single-user local JSON storage is not suited for high-concurrency multi-terminal deployments without file locking or a transactional database.
+
+
+
+
+
+
+
+
+
+
+
+
+<img width="2940" height="1912" alt="image" src="https://github.com/user-attachments/assets/81ad6528-c1c4-48ec-839e-cf08cadb1454" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<img width="2940" height="1912" alt="image" src="https://github.com/user-attachments/assets/e8161c54-5c8b-462e-97d2-bce8dfec4441" />
+
+
