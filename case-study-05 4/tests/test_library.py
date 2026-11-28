@@ -1,20 +1,9 @@
-"""
-Unit tests for the Library Management System.
-
-Imports LibraryError and LibraryService from src.services to test core library operations,
-and JSONStorage and StorageError from src.storage for persistence and error handling.
-"""
 import json
-import sys
+from pathlib import Path
 import tempfile
 import unittest
-from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.services import LibraryError, LibraryService
+from src.service import LibraryError, LibraryService
 from src.storage import JSONStorage, StorageError
 
 
@@ -34,37 +23,46 @@ class TestLibrarySystem(unittest.TestCase):
         self.service.add_resource("DIG-01", "Python Cookbook", "David Beazley", "DigitalResource")
         self.service.add_resource("JRN-01", "IEEE Software", "IEEE", "ReferenceJournal")
 
-        # PhysicalBook: 14-day loan, Rs. 5/day fine -> 3 days late = Rs. 15.0
         loan_bk = self.service.issue_resource("MEM-01", "BK-01", "2026-11-01")
         self.assertEqual(loan_bk.due_date, "2026-11-15")
         closed_bk = self.service.return_resource("BK-01", "2026-11-18", mark_fine_paid=False)
+        assert closed_bk is not None
         self.assertEqual(closed_bk.fine_amount, 15.0)
+        self.assertFalse(closed_bk.fine_paid)
 
-        # DigitalResource: 7-day loan, flat Rs. 10 fine -> 3 days late = Rs. 10.0
         loan_dig = self.service.issue_resource("MEM-01", "DIG-01", "2026-11-01")
         self.assertEqual(loan_dig.due_date, "2026-11-08")
         closed_dig = self.service.return_resource("DIG-01", "2026-11-11", mark_fine_paid=True)
+        assert closed_dig is not None
         self.assertEqual(closed_dig.fine_amount, 10.0)
+        self.assertTrue(closed_dig.fine_paid)
 
-        # ReferenceJournal: 3-day loan, Rs. 15/day fine -> 2 days late = Rs. 30.0
         loan_jrn = self.service.issue_resource("MEM-01", "JRN-01", "2026-11-01")
         self.assertEqual(loan_jrn.due_date, "2026-11-04")
         closed_jrn = self.service.return_resource("JRN-01", "2026-11-06", mark_fine_paid=True)
+        self.assertIsNotNone(closed_jrn)
+        assert closed_jrn is not None
         self.assertEqual(closed_jrn.fine_amount, 30.0)
+        self.assertTrue(closed_jrn.fine_paid)
 
     def test_boundary_on_time_return_has_zero_fine(self) -> None:
         self.service.add_member("MEM-02", "Kabir", "kabir@edu.in")
         self.service.add_resource("JRN-01", "ACM Queue", "ACM", "ReferenceJournal")
-        self.service.issue_resource("MEM-02", "JRN-01", "2026-11-10")  # Due 2026-11-13
+        self.service.issue_resource("MEM-02", "JRN-01", "2026-11-10")
         returned = self.service.return_resource("JRN-01", "2026-11-13")
+        self.assertIsNotNone(returned)
+        assert returned is not None
         self.assertEqual(returned.fine_amount, 0.0)
+        self.assertTrue(returned.fine_paid)
 
     def test_early_return_and_reissue(self) -> None:
         self.service.add_member("MEM-02", "Kabir", "kabir@edu.in")
         self.service.add_resource("BK-04", "Fluent Python", "Luciano Ramalho", "PhysicalBook")
 
-        self.service.issue_resource("MEM-02", "BK-04", "2026-11-01")  # Due 2026-11-15
+        self.service.issue_resource("MEM-02", "BK-04", "2026-11-01")
         returned_early = self.service.return_resource("BK-04", "2026-11-05")
+        self.assertIsNotNone(returned_early)
+        assert returned_early is not None
         self.assertEqual(returned_early.fine_amount, 0.0)
 
         reissued = self.service.issue_resource("MEM-02", "BK-04", "2026-11-06")
@@ -74,22 +72,21 @@ class TestLibrarySystem(unittest.TestCase):
         self.service.add_member("MEM-03", "Neha", "neha@edu.in")
         self.service.add_resource("BK-02", "Refactoring", "Martin Fowler", "PhysicalBook")
 
-        # Returning an unissued book raises LibraryError
         with self.assertRaises(LibraryError):
             self.service.return_resource("BK-02", "2026-11-12")
 
-        # Issuing already issued book raises LibraryError
         self.service.issue_resource("MEM-03", "BK-02", "2026-11-10")
         with self.assertRaises(LibraryError):
             self.service.issue_resource("MEM-03", "BK-02", "2026-11-11")
 
-        # Unknown member ID raises LibraryError
         with self.assertRaises(LibraryError):
             self.service.issue_resource("UNKNOWN", "BK-02", "2026-11-11")
 
-        # Unknown resource ID raises LibraryError
         with self.assertRaises(LibraryError):
             self.service.issue_resource("MEM-03", "UNKNOWN-RES", "2026-11-11")
+
+        with self.assertRaises(LibraryError):
+            self.service.return_resource("BK-02", "2026-11-09")
 
     def test_reconciliation_report(self) -> None:
         self.service.add_member("MEM-04", "Dev", "dev@edu.in")
@@ -97,14 +94,11 @@ class TestLibrarySystem(unittest.TestCase):
         self.service.add_resource("BK-05", "OS Concepts", "Silberschatz", "PhysicalBook")
         self.service.add_resource("DIG-02", "System Design", "Alex Xu", "DigitalResource")
 
-        # Active overdue loan: issued 2026-11-01 -> due 2026-11-15 -> 4 days late on 2026-11-19 = Rs. 20.0
         self.service.issue_resource("MEM-04", "BK-03", "2026-11-01")
 
-        # Closed unpaid fine: issued 2026-11-01 -> due 2026-11-15 -> returned 2026-11-17 (2 days late = Rs. 10.0)
         self.service.issue_resource("MEM-04", "BK-05", "2026-11-01")
         self.service.return_resource("BK-05", "2026-11-17", mark_fine_paid=False)
 
-        # Closed paid fine: issued 2026-11-01 -> due 2026-11-08 -> returned 2026-11-10 (flat Rs. 10.0)
         self.service.issue_resource("MEM-04", "DIG-02", "2026-11-01")
         self.service.return_resource("DIG-02", "2026-11-10", mark_fine_paid=True)
 
@@ -116,6 +110,91 @@ class TestLibrarySystem(unittest.TestCase):
         self.assertEqual(report["unpaid_closed_fines"], 10.0)
         self.assertEqual(report["collected_fines"], 10.0)
         self.assertEqual(report["total_outstanding_fines"], 30.0)
+
+    def test_pay_fine_workflow_and_validation(self) -> None:
+        self.service.add_member("MEM-06", "Tara", "tara@edu.in")
+        self.service.add_resource("BK-07", "Designing Data-Intensive Apps", "Martin Kleppmann", "PhysicalBook")
+
+        loan = self.service.issue_resource("MEM-06", "BK-07", "2026-11-01")
+
+        with self.assertRaises(LibraryError):
+            self.service.pay_fine(loan.loan_id)
+
+        closed = self.service.return_resource("BK-07", "2026-11-17", mark_fine_paid=False)
+        self.assertIsNotNone(closed)
+        assert closed is not None
+        self.assertEqual(closed.fine_amount, 10.0)
+        self.assertFalse(closed.fine_paid)
+
+        paid_loan = self.service.pay_fine(closed.loan_id)
+        self.assertTrue(paid_loan.fine_paid)
+
+        report = self.service.generate_reconciliation_report("2026-11-18")
+        self.assertEqual(report["unpaid_closed_fines"], 0.0)
+        self.assertEqual(report["collected_fines"], 10.0)
+
+        with self.assertRaises(LibraryError):
+            self.service.pay_fine("LN-9999")
+
+    def test_monotonic_loan_ids_after_gap_in_storage(self) -> None:
+        self.service.add_member("MEM-07", "Rohan", "rohan@edu.in")
+        self.service.add_resource("BK-08", "Structure and Interpretation", "Abelson", "PhysicalBook")
+        self.service.add_resource("BK-09", "Compilers", "Aho", "PhysicalBook")
+
+        first = self.service.issue_resource("MEM-07", "BK-08", "2026-11-01")
+        self.assertEqual(first.loan_id, "LN-0001")
+        self.service.return_resource("BK-08", "2026-11-02")
+
+        raw = json.loads(self.db_path.read_text(encoding="utf-8"))
+        raw["loans"][0]["loan_id"] = "LN-0005"
+        self.db_path.write_text(json.dumps(raw), encoding="utf-8")
+
+        second = self.service.issue_resource("MEM-07", "BK-09", "2026-11-03")
+        self.assertEqual(second.loan_id, "LN-0006")
+
+    def test_email_and_case_insensitive_resource_type(self) -> None:
+        with self.assertRaises(LibraryError):
+            self.service.add_member("MEM-08", "Invalid Mail", "not-an-email")
+
+        res = self.service.add_resource("BK-10", "The Pragmatic Programmer", "Hunt", "physicalbook")
+        self.assertEqual(res.resource_type, "PhysicalBook")
+
+        matches = self.service.search_resources("pragmatic")
+        self.assertEqual([r.resource_id for r in matches], ["BK-10"])
+
+    def test_orphan_unavailable_resource_repair(self) -> None:
+        self.service.add_member("MEM-09", "Meera", "meera@edu.in")
+        self.service.add_resource("BK-11", "Grokking Algorithms", "Aditya Bhargava", "PhysicalBook")
+
+        raw = json.loads(self.db_path.read_text(encoding="utf-8"))
+        raw["resources"][0]["is_available"] = False
+        self.db_path.write_text(json.dumps(raw), encoding="utf-8")
+
+        with self.assertRaises(LibraryError):
+            self.service.return_resource("BK-11", "2026-11-10")
+
+        repaired = self.service.return_resource("BK-11", "2026-11-10", repair_orphan_state=True)
+        self.assertIsNone(repaired)
+        self.assertTrue(self.service.list_resources()[0].is_available)
+
+    def test_max_active_loans_duplicate_ids_and_bad_dates(self) -> None:
+        self.service.add_member("MEM-10", "Ananya", "ananya@edu.in", max_loans=2)
+        with self.assertRaises(LibraryError):
+            self.service.add_member("mem-10", "Ananya Dup", "ananya2@edu.in")
+
+        self.service.add_resource("BK-20", "Book A", "Author A", "PhysicalBook")
+        self.service.add_resource("BK-21", "Book B", "Author B", "PhysicalBook")
+        self.service.add_resource("BK-22", "Book C", "Author C", "PhysicalBook")
+        with self.assertRaises(LibraryError):
+            self.service.add_resource("bk-20", "Book A Dup", "Author A", "PhysicalBook")
+
+        with self.assertRaises(LibraryError):
+            self.service.issue_resource("MEM-10", "BK-20", "2026/11/01")
+
+        self.service.issue_resource("MEM-10", "BK-20", "2026-11-01")
+        self.service.issue_resource("MEM-10", "BK-21", "2026-11-01")
+        with self.assertRaises(LibraryError):
+            self.service.issue_resource("MEM-10", "BK-22", "2026-11-01")
 
     def test_persistence_across_reload(self) -> None:
         self.service.add_member("MEM-05", "Aarav", "aarav@edu.in")
