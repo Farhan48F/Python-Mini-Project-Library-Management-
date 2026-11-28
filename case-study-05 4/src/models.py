@@ -21,7 +21,15 @@ class Member:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Member":
-        return cls(**data)
+        if not isinstance(data, dict):
+            raise ValueError("Member record must be a dict.")
+        payload = {
+            "member_id": data["member_id"],
+            "name": data["name"],
+            "email": data["email"],
+            "max_loans": data.get("max_loans", 3),
+        }
+        return cls(**payload)
 
 
 class Resource(ABC):
@@ -125,6 +133,8 @@ RESOURCE_REGISTRY = {
 
 
 def resource_from_dict(data: dict) -> Resource:
+    if not isinstance(data, dict):
+        raise ValueError("Resource record must be a dict.")
     rtype = data.get("resource_type")
     if not isinstance(rtype, str):
         raise ValueError(f"Unknown resource_type: {rtype!r}")
@@ -168,7 +178,11 @@ class Loan:
 
     def __str__(self) -> str:
         state = f"Returned {self.return_date}" if self.is_closed else f"Due {self.due_date}"
-        fine_str = f" | Fine: Rs.{self.fine_amount:.2f} ({'Paid' if self.fine_paid else 'Unpaid'})" if self.fine_amount > 0 else ""
+        fine_str = (
+            f" | Fine: Rs.{self.fine_amount:.2f} ({'Paid' if self.fine_paid else 'Unpaid'})"
+            if self.fine_amount > 0
+            else ""
+        )
         return (
             f"Loan {self.loan_id}: {self.resource.title} [{self.resource.resource_id}] -> "
             f"{self.member.name} [{self.member.member_id}] ({state}{fine_str})"
